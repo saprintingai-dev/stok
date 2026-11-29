@@ -2,6 +2,7 @@
 build/
 dist/
 installer_out/
+releases/
 *.log
 
 # Python cache

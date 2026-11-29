@@ -12,6 +12,8 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 DB_NAME = Path(__file__).resolve().parent / "recette_stock.db"
+APP_NAME = "Smart Speed Manager (SSM)"
+APP_VERSION = "1.0.1"
 APP_SECRET = "DzStock#2026!K9mP4xQ8@Prv"
 DEFAULT_PIN = "1234"
 DEFAULT_LANG = "fr"
@@ -36,7 +38,7 @@ COLOR_BUY_BG = "#fef2f2"
 COLOR_WARN_BG = "#fef3c7"
 
 TRANSLATIONS = {
-    "app_title": {"fr": "Gestion des Achats, Ventes & Recettes", "ar": "إدارة المشتريات والمبيعات والروسات"},
+    "app_title": {"fr": "Smart Speed Manager (SSM) - Gestion Achats, Ventes & Recettes", "ar": "Smart Speed Manager (SSM) - إدارة المشتريات والمبيعات والروسات"},
     "sb_sub": {"fr": "Suivi achats & ventes", "ar": "متابعة المشتريات والمبيعات"},
     "new_op_btn": {"fr": "+ Nouvelle opération", "ar": "+ عملية جديدة"},
     "stock_btn": {"fr": "État du stock", "ar": "جرد المخزون"},
@@ -118,6 +120,17 @@ TRANSLATIONS = {
     "export_ok": {"fr": "Données exportées avec succès", "ar": "تم تصدير البيانات بنجاح"},
     "backup_title": {"fr": "Enregistrer une sauvegarde", "ar": "حفظ نسخة احتياطية"},
     "backup_ok": {"fr": "Sauvegarde enregistrée avec succès", "ar": "تم حفظ النسخة الاحتياطية بنجاح"},
+    "about_btn": {"fr": "À propos", "ar": "حول التطبيق"},
+    "about_title": {"fr": "À propos - Smart Speed Manager (SSM)", "ar": "حول التطبيق - Smart Speed Manager (SSM)"},
+    "about_ver": {"fr": f"Version {APP_VERSION}", "ar": f"الإصدار {APP_VERSION}"},
+    "about_desc": {
+        "fr": "Application de gestion des achats, ventes, recettes et suivi du stock.",
+        "ar": "تطبيق متكامل لإدارة المشتريات والمبيعات والروسات ومتابعة المخزون.",
+    },
+    "about_org": {"fr": "ISC - Intelligent Solution Center", "ar": "ISC - Intelligent Solution Center"},
+    "about_sup": {"fr": "Sous la supervision de l'ingénieur :\nMohamed Amine Medjouri", "ar": "تحت إشراف المهندس:\nمحمد أمين مجوري"},
+    "about_phone": {"fr": "Téléphone : 0660652607", "ar": "الهاتف: 0660652607"},
+    "close_btn": {"fr": "Fermer", "ar": "إغلاق"},
 }
 
 
@@ -445,10 +458,10 @@ class App(tk.Tk):
 
         tk.Label(
             sb_inner,
-            text="Stock & Recette",
+            text="Smart Speed Manager",
             bg=BG_SIDEBAR,
             fg=TEXT_MAIN,
-            font=("Segoe UI", 14, "bold"),
+            font=("Segoe UI", 12, "bold"),
         ).pack(anchor=anchor_dir)
         tk.Label(
             sb_inner,
@@ -533,6 +546,22 @@ class App(tk.Tk):
 
         bottom_sb = tk.Frame(sb_inner, bg=BG_SIDEBAR)
         bottom_sb.pack(side="bottom", fill="x")
+
+        btn_about = tk.Button(
+            bottom_sb,
+            text=f"ℹ  {self.t('about_btn')}",
+            command=self.open_about_window,
+            bg="#f8fafc",
+            fg=NAVY_DARK,
+            font=("Segoe UI", 9, "bold"),
+            relief="flat",
+            highlightthickness=1,
+            highlightbackground=BORDER_COLOR,
+            pady=6,
+            cursor="hand2",
+        )
+        btn_about.pack(fill="x", pady=(0, 8))
+        self._add_hover(btn_about, "#f8fafc", "#f1f5f9")
 
         btn_lang = tk.Button(
             bottom_sb,
@@ -1435,6 +1464,107 @@ class App(tk.Tk):
             return
         shutil.copy2(DB_NAME, path)
         messagebox.showinfo(self.t("done"), self.t("backup_ok"))
+
+    def open_about_window(self):
+        win = tk.Toplevel(self)
+        win.title(self.t("about_title"))
+        win.geometry("460x380")
+        win.resizable(False, False)
+        win.configure(bg=BG_APP)
+        win.transient(self)
+        win.grab_set()
+
+        card = tk.Frame(
+            win,
+            bg=BG_CARD,
+            highlightbackground=BORDER_COLOR,
+            highlightthickness=1,
+            padx=24,
+            pady=20,
+        )
+        card.pack(fill="both", expand=True, padx=16, pady=16)
+
+        tk.Label(
+            card,
+            text=APP_NAME,
+            bg=BG_CARD,
+            fg=NAVY_DARK,
+            font=("Segoe UI", 14, "bold"),
+            wraplength=390,
+            justify="center",
+        ).pack(pady=(2, 4))
+
+        tk.Label(
+            card,
+            text=self.t("about_ver"),
+            bg=BLUE_SOFT,
+            fg=COLOR_PRIMARY,
+            font=("Segoe UI", 9, "bold"),
+            padx=10,
+            pady=2,
+            highlightbackground=BLUE_BORDER,
+            highlightthickness=1,
+        ).pack(pady=(0, 8))
+
+        tk.Label(
+            card,
+            text=self.t("about_desc"),
+            bg=BG_CARD,
+            fg=TEXT_MUTED,
+            font=("Segoe UI", 9),
+            wraplength=380,
+            justify="center",
+        ).pack(pady=(0, 12))
+
+        tk.Frame(card, bg=BORDER_COLOR, height=1).pack(fill="x", pady=(0, 12))
+
+        tk.Label(
+            card,
+            text=self.t("about_org"),
+            bg=BG_CARD,
+            fg=NAVY_DARK,
+            font=("Segoe UI", 11, "bold"),
+            wraplength=380,
+            justify="center",
+        ).pack(pady=(0, 8))
+
+        tk.Label(
+            card,
+            text=self.t("about_sup"),
+            bg=BG_CARD,
+            fg=TEXT_MAIN,
+            font=("Segoe UI", 10, "bold"),
+            justify="center",
+        ).pack(pady=(0, 8))
+
+        tk.Label(
+            card,
+            text=self.t("about_phone"),
+            bg=BLUE_SOFT,
+            fg=NAVY_DARK,
+            font=("Segoe UI", 10, "bold"),
+            padx=14,
+            pady=6,
+            highlightbackground=BLUE_BORDER,
+            highlightthickness=1,
+        ).pack(pady=(4, 16))
+
+        btn_close = tk.Button(
+            card,
+            text=self.t("close_btn"),
+            command=win.destroy,
+            bg=NAVY_DARK,
+            fg="white",
+            activebackground=NAVY_HOVER,
+            activeforeground="white",
+            font=("Segoe UI", 9, "bold"),
+            relief="flat",
+            padx=20,
+            pady=6,
+            cursor="hand2",
+        )
+        btn_close.pack()
+        self._add_hover(btn_close, NAVY_DARK, NAVY_HOVER)
 
 
 if __name__ == "__main__":
