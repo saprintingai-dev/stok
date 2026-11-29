@@ -1,0 +1,18 @@
+# Build & PyInstaller outputs
+build/
+dist/
+installer_out/
+*.log
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Local databases (do not leak client/stock data)
+*.db
+*.sqlite
+*.sqlite3
+
+# macOS
+.DS_Store

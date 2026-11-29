@@ -1,0 +1,112 @@
+name: Build Windows & macOS Executables and Installers
+
+on:
+  push:
+    branches: [main, master]
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PyInstaller
+        run: python -m pip install --upgrade pip pyinstaller
+
+      - name: Build Windows Executable (PyInstaller)
+        run: pyinstaller --noconfirm --clean StockRecette.spec
+
+      - name: Build Windows Installer (Inno Setup)
+        shell: powershell
+        run: |
+          $iscc = Get-Command ISCC.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+          if (-not $iscc) {
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          if (-not (Test-Path $iscc)) {
+            throw "Inno Setup (ISCC.exe) not found."
+          }
+          & $iscc "installer_windows.iss"
+
+      - name: Upload Windows Executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: StockRecette-Windows-Executable
+          path: dist/StockRecette.exe
+
+      - name: Upload Windows Installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: StockRecette-Windows-Installer
+          path: installer_out/StockRecette-Setup.exe
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify Tkinter availability
+        run: python -c "import tkinter; print(tkinter.TkVersion)"
+
+      - name: Install PyInstaller
+        run: python -m pip install --upgrade pip pyinstaller
+
+      - name: Build macOS .app (PyInstaller)
+        run: pyinstaller --noconfirm --clean --windowed --name StockRecette app.py
+
+      - name: Package macOS .app as .zip
+        run: ditto -c -k --keepParent dist/StockRecette.app dist/StockRecette-macOS.zip
+
+      - name: Create macOS .dmg Installer
+        run: |
+          mkdir -p dmg_stage
+          cp -R dist/StockRecette.app dmg_stage/
+          ln -s /Applications dmg_stage/Applications
+          hdiutil create -volname "StockRecette" -srcfolder dmg_stage -ov -format UDZO dist/StockRecette-macOS.dmg
+
+      - name: Upload macOS .app (.zip)
+        uses: actions/upload-artifact@v4
+        with:
+          name: StockRecette-macOS-App
+          path: dist/StockRecette-macOS.zip
+
+      - name: Upload macOS Installer (.dmg)
+        uses: actions/upload-artifact@v4
+        with:
+          name: StockRecette-macOS-Installer
+          path: dist/StockRecette-macOS.dmg
+
+  release:
+    needs: [build-windows, build-macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/StockRecette-Windows-Executable/StockRecette.exe
+            artifacts/StockRecette-Windows-Installer/StockRecette-Setup.exe
+            artifacts/StockRecette-macOS-App/StockRecette-macOS.zip
+            artifacts/StockRecette-macOS-Installer/StockRecette-macOS.dmg
