@@ -1,6 +1,7 @@
 import csv
 import ctypes
 import hashlib
+import os
 import platform
 import shutil
 import sqlite3
@@ -11,9 +12,26 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
-DB_NAME = Path(__file__).resolve().parent / "recette_stock.db"
+
+def get_data_dir() -> Path:
+    if getattr(sys, "frozen", False):
+        sys_name = platform.system()
+        if sys_name == "Windows":
+            base = Path(os.environ.get("LOCALAPPDATA", Path.home()))
+        elif sys_name == "Darwin":
+            base = Path.home() / "Library" / "Application Support"
+        else:
+            base = Path.home() / ".local" / "share"
+        data_dir = base / "SmartSpeedManager"
+    else:
+        data_dir = Path(__file__).resolve().parent
+    data_dir.mkdir(parents=True, exist_ok=True)
+    return data_dir
+
+
+DB_NAME = get_data_dir() / "recette_stock.db"
 APP_NAME = "Smart Speed Manager (SSM)"
-APP_VERSION = "1.0.1"
+APP_VERSION = "1.0.2"
 APP_SECRET = "DzStock#2026!K9mP4xQ8@Prv"
 DEFAULT_PIN = "1234"
 DEFAULT_LANG = "fr"

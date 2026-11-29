@@ -1,8 +1,11 @@
 import csv
 import ctypes
 import hashlib
+import os
+import platform
 import re
 import sqlite3
+import sys
 import urllib.parse
 import webbrowser
 from datetime import datetime
@@ -10,7 +13,24 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-DB_PATH = Path(__file__).resolve().parent / "clients_licenses.db"
+
+def get_data_dir() -> Path:
+    if getattr(sys, "frozen", False):
+        sys_name = platform.system()
+        if sys_name == "Windows":
+            base = Path(os.environ.get("LOCALAPPDATA", Path.home()))
+        elif sys_name == "Darwin":
+            base = Path.home() / "Library" / "Application Support"
+        else:
+            base = Path.home() / ".local" / "share"
+        data_dir = base / "SmartSpeedManager"
+    else:
+        data_dir = Path(__file__).resolve().parent
+    data_dir.mkdir(parents=True, exist_ok=True)
+    return data_dir
+
+
+DB_PATH = get_data_dir() / "clients_licenses.db"
 APP_SECRET = "DzStock#2026!K9mP4xQ8@Prv"
 
 BG_APP = "#f4f6f9"

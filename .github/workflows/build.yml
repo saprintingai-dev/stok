@@ -21,8 +21,10 @@ jobs:
       - name: Install PyInstaller
         run: python -m pip install --upgrade pip pyinstaller
 
-      - name: Build Windows Executable (PyInstaller)
-        run: pyinstaller --noconfirm --clean StockRecette.spec
+      - name: Build Windows Executables (PyInstaller)
+        run: |
+          pyinstaller --noconfirm --clean StockRecette.spec
+          pyinstaller --noconfirm --clean KeygenClients.spec
 
       - name: Build Windows Installer (Inno Setup)
         shell: powershell
@@ -41,6 +43,12 @@ jobs:
         with:
           name: StockRecette-Windows-Executable
           path: dist/StockRecette.exe
+
+      - name: Upload Keygen Windows Executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: KeygenClients-Windows-Executable
+          path: dist/KeygenClients.exe
 
       - name: Upload Windows Installer
         uses: actions/upload-artifact@v4
@@ -66,10 +74,14 @@ jobs:
         run: python -m pip install --upgrade pip pyinstaller
 
       - name: Build macOS .app (PyInstaller)
-        run: pyinstaller --noconfirm --clean --windowed --name StockRecette app.py
+        run: |
+          pyinstaller --noconfirm --clean --windowed --name StockRecette app.py
+          pyinstaller --noconfirm --clean --windowed --name KeygenClients key.py
 
       - name: Package macOS .app as .zip
-        run: ditto -c -k --keepParent dist/StockRecette.app dist/StockRecette-macOS.zip
+        run: |
+          ditto -c -k --keepParent dist/StockRecette.app dist/StockRecette-macOS.zip
+          ditto -c -k --keepParent dist/KeygenClients.app dist/KeygenClients-macOS.zip
 
       - name: Create macOS .dmg Installer
         run: |
@@ -83,6 +95,12 @@ jobs:
         with:
           name: StockRecette-macOS-App
           path: dist/StockRecette-macOS.zip
+
+      - name: Upload Keygen macOS .app (.zip)
+        uses: actions/upload-artifact@v4
+        with:
+          name: KeygenClients-macOS-App
+          path: dist/KeygenClients-macOS.zip
 
       - name: Upload macOS Installer (.dmg)
         uses: actions/upload-artifact@v4
@@ -107,6 +125,8 @@ jobs:
         with:
           files: |
             artifacts/StockRecette-Windows-Executable/StockRecette.exe
+            artifacts/KeygenClients-Windows-Executable/KeygenClients.exe
             artifacts/StockRecette-Windows-Installer/StockRecette-Setup.exe
             artifacts/StockRecette-macOS-App/StockRecette-macOS.zip
+            artifacts/KeygenClients-macOS-App/KeygenClients-macOS.zip
             artifacts/StockRecette-macOS-Installer/StockRecette-macOS.dmg
