@@ -12,6 +12,8 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
+from pdf_ink_tab import PdfInkFrame
+
 
 def get_data_dir() -> Path:
     if getattr(sys, "frozen", False):
@@ -31,7 +33,7 @@ def get_data_dir() -> Path:
 
 DB_NAME = get_data_dir() / "recette_stock.db"
 APP_NAME = "Smart Speed Manager (SSM)"
-APP_VERSION = "1.0.6"
+APP_VERSION = "1.1.0"
 APP_SECRET = "DzStock#2026!K9mP4xQ8@Prv"
 DEFAULT_PIN = "1234"
 DEFAULT_LANG = "fr"
@@ -92,6 +94,8 @@ class FlatButton(tk.Label):
 
 TRANSLATIONS = {
     "app_title": {"fr": "Smart Speed Manager (SSM) - Gestion Achats, Ventes & Recettes", "ar": "Smart Speed Manager (SSM) - إدارة المشتريات والمبيعات والروسات"},
+    "tab_stock": {"fr": "Stock & Recettes", "ar": "المخزون والروسات"},
+    "tab_pdf": {"fr": "PDF Master CMJN (mL)", "ar": "حاسبة حبر PDF"},
     "sb_sub": {"fr": "Suivi achats & ventes", "ar": "متابعة المشتريات والمبيعات"},
     "new_op_btn": {"fr": "+ Nouvelle opération", "ar": "+ عملية جديدة"},
     "stock_btn": {"fr": "État du stock", "ar": "جرد المخزون"},
@@ -383,10 +387,15 @@ class App(tk.Tk):
         self.profit_values = (0.0, 0.0, 0.0)
 
         self.shell = None
+        self.nav_bar = None
+        self.tab_container = None
+        self.pdf_tab = None
+        self.active_tab = "stock"
         self.period_cards = {}
         self.type_buttons = {}
 
         self._setup_styles()
+        self._build_nav_and_tabs()
         self._build_ui()
         self.refresh_data()
 
@@ -404,8 +413,12 @@ class App(tk.Tk):
             conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('language', ?)", (self.lang,))
             conn.commit()
         self.title(self.t("app_title"))
+        self._update_nav_bar()
         self._build_ui()
         self.refresh_data()
+        if self.pdf_tab is not None:
+            self.pdf_tab.set_language(self.lang)
+        self._switch_tab(self.active_tab)
 
     def _setup_styles(self):
         style = ttk.Style(self)
@@ -484,6 +497,78 @@ class App(tk.Tk):
             insertbackground=TEXT_MAIN,
         )
 
+    def _build_nav_and_tabs(self):
+        self.nav_bar = tk.Frame(self, bg=NAVY_DARK, padx=16, pady=8)
+        self.nav_bar.pack(fill="x")
+
+        self.btn_tab_stock = FlatButton(
+            self.nav_bar,
+            text=self.t("tab_stock"),
+            command=lambda: self._switch_tab("stock"),
+            font=(FONT_FAMILY, 10, "bold"),
+            padx=16,
+            pady=6,
+        )
+        self.btn_tab_stock.pack(side="left", padx=(0, 8))
+
+        self.btn_tab_pdf = FlatButton(
+            self.nav_bar,
+            text=self.t("tab_pdf"),
+            command=lambda: self._switch_tab("pdf"),
+            font=(FONT_FAMILY, 10, "bold"),
+            padx=16,
+            pady=6,
+        )
+        self.btn_tab_pdf.pack(side="left")
+
+        tk.Label(
+            self.nav_bar,
+            text=f"{APP_NAME}  •  v{APP_VERSION}",
+            bg=NAVY_DARK,
+            fg="#94a3b8",
+            font=(FONT_FAMILY, 9, "bold"),
+        ).pack(side="right")
+
+        self.tab_container = tk.Frame(self, bg=BG_APP)
+        self.tab_container.pack(fill="both", expand=True)
+
+        self.pdf_tab = PdfInkFrame(self.tab_container, lang=self.lang, on_send_to_stock=self._receive_from_pdf)
+        self._update_nav_bar()
+
+    def _update_nav_bar(self):
+        self.btn_tab_stock.config(text=self.t("tab_stock"))
+        self.btn_tab_pdf.config(text=self.t("tab_pdf"))
+        if self.active_tab == "stock":
+            self.btn_tab_stock.config(bg=COLOR_PRIMARY, fg="white")
+            self.btn_tab_pdf.config(bg=NAVY_HOVER, fg="#cbd5e1")
+        else:
+            self.btn_tab_pdf.config(bg=COLOR_PRIMARY, fg="white")
+            self.btn_tab_stock.config(bg=NAVY_HOVER, fg="#cbd5e1")
+
+    def _switch_tab(self, tab_name: str):
+        self.active_tab = tab_name
+        if self.shell is not None:
+            self.shell.pack_forget()
+        if self.pdf_tab is not None:
+            self.pdf_tab.pack_forget()
+
+        if tab_name == "pdf" and self.pdf_tab is not None:
+            self.pdf_tab.pack(fill="both", expand=True)
+        elif self.shell is not None:
+            self.shell.pack(fill="both", expand=True)
+        self._update_nav_bar()
+
+    def _receive_from_pdf(self, item_name: str, qty: int, unit_price: float):
+        self._switch_tab("stock")
+        self._reset_form()
+        self._set_op_type("sortie")
+        self.entry_item.set(item_name)
+        self.entry_qty.delete(0, tk.END)
+        self.entry_qty.insert(0, str(qty))
+        self.entry_price.delete(0, tk.END)
+        self.entry_price.insert(0, f"{unit_price:.2f}")
+        self._update_preview()
+
     def _build_ui(self):
         if self.shell is not None:
             self.shell.destroy()
@@ -499,8 +584,9 @@ class App(tk.Tk):
         flow_end = "left" if is_rtl else "right"
         entry_justify = "right" if is_rtl else "left"
 
-        self.shell = tk.Frame(self, bg=BG_APP)
-        self.shell.pack(fill="both", expand=True)
+        self.shell = tk.Frame(self.tab_container, bg=BG_APP)
+        if self.active_tab == "stock":
+            self.shell.pack(fill="both", expand=True)
 
         # Barre latérale
         sidebar = tk.Frame(

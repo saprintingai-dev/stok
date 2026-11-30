@@ -18,8 +18,8 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install PyInstaller
-        run: python -m pip install --upgrade pip pyinstaller
+      - name: Install PyInstaller & Dependencies
+        run: python -m pip install --upgrade pip pyinstaller pymupdf numpy openpyxl
 
       - name: Build Windows Executables (PyInstaller)
         run: |
@@ -69,8 +69,8 @@ jobs:
           echo "/Library/Frameworks/Python.framework/Versions/3.12/bin" >> $GITHUB_PATH
           /Library/Frameworks/Python.framework/Versions/3.12/bin/python3 -c "import tkinter; print('TkVersion:', tkinter.TkVersion)"
 
-      - name: Install PyInstaller
-        run: python3 -m pip install --upgrade pip pyinstaller
+      - name: Install PyInstaller & Dependencies
+        run: python3 -m pip install --upgrade pip pyinstaller pymupdf numpy openpyxl
 
       - name: Build macOS Universal2 .app (PyInstaller)
         run: |
