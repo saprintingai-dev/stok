@@ -56,61 +56,106 @@ jobs:
           name: StockRecette-Windows-Installer
           path: installer_out/StockRecette-Setup.exe
 
-  build-macos:
+  build-macos-arm64:
     runs-on: macos-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Universal2 Python 3.12 (Intel + Apple Silicon)
-        run: |
-          curl -sSL -o /tmp/python.pkg https://www.python.org/ftp/python/3.12.8/python-3.12.8-macos11.pkg
-          sudo installer -pkg /tmp/python.pkg -target /
-          echo "/Library/Frameworks/Python.framework/Versions/3.12/bin" >> $GITHUB_PATH
-          /Library/Frameworks/Python.framework/Versions/3.12/bin/python3 -c "import tkinter; print('TkVersion:', tkinter.TkVersion)"
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
 
       - name: Install PyInstaller & Dependencies
-        run: python3 -m pip install --upgrade pip pyinstaller pymupdf numpy openpyxl
+        run: python -m pip install --upgrade pip pyinstaller pymupdf numpy openpyxl
 
-      - name: Build macOS Universal2 .app (PyInstaller)
+      - name: Build macOS Apple Silicon .app (PyInstaller)
         run: |
-          python3 -m PyInstaller --noconfirm --clean --windowed --target-arch universal2 --name StockRecette app.py
-          python3 -m PyInstaller --noconfirm --clean --windowed --target-arch universal2 --name KeygenClients key.py
-          lipo -info dist/StockRecette.app/Contents/MacOS/StockRecette
-          lipo -info dist/KeygenClients.app/Contents/MacOS/KeygenClients
+          pyinstaller --noconfirm --clean --windowed --name StockRecette app.py
+          pyinstaller --noconfirm --clean --windowed --name KeygenClients key.py
 
       - name: Package macOS .app as .zip
         run: |
-          ditto -c -k --keepParent dist/StockRecette.app dist/StockRecette-macOS.zip
-          ditto -c -k --keepParent dist/KeygenClients.app dist/KeygenClients-macOS.zip
+          ditto -c -k --keepParent dist/StockRecette.app dist/StockRecette-macOS-AppleSilicon.zip
+          ditto -c -k --keepParent dist/KeygenClients.app dist/KeygenClients-macOS-AppleSilicon.zip
 
       - name: Create macOS .dmg Installer
         run: |
           mkdir -p dmg_stage
           cp -R dist/StockRecette.app dmg_stage/
           ln -s /Applications dmg_stage/Applications
-          hdiutil create -volname "StockRecette" -srcfolder dmg_stage -ov -format UDZO dist/StockRecette-macOS.dmg
+          hdiutil create -volname "StockRecette" -srcfolder dmg_stage -ov -format UDZO dist/StockRecette-macOS-AppleSilicon.dmg
 
-      - name: Upload macOS .app (.zip)
+      - name: Upload macOS Apple Silicon .app (.zip)
         uses: actions/upload-artifact@v4
         with:
-          name: StockRecette-macOS-App
-          path: dist/StockRecette-macOS.zip
+          name: StockRecette-macOS-AppleSilicon-App
+          path: dist/StockRecette-macOS-AppleSilicon.zip
 
-      - name: Upload Keygen macOS .app (.zip)
+      - name: Upload Keygen macOS Apple Silicon .app (.zip)
         uses: actions/upload-artifact@v4
         with:
-          name: KeygenClients-macOS-App
-          path: dist/KeygenClients-macOS.zip
+          name: KeygenClients-macOS-AppleSilicon-App
+          path: dist/KeygenClients-macOS-AppleSilicon.zip
 
-      - name: Upload macOS Installer (.dmg)
+      - name: Upload macOS Apple Silicon Installer (.dmg)
         uses: actions/upload-artifact@v4
         with:
-          name: StockRecette-macOS-Installer
-          path: dist/StockRecette-macOS.dmg
+          name: StockRecette-macOS-AppleSilicon-Installer
+          path: dist/StockRecette-macOS-AppleSilicon.dmg
+
+  build-macos-intel:
+    runs-on: macos-15-intel
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PyInstaller & Dependencies
+        run: python -m pip install --upgrade pip pyinstaller pymupdf numpy openpyxl
+
+      - name: Build macOS Intel .app (PyInstaller)
+        run: |
+          pyinstaller --noconfirm --clean --windowed --name StockRecette app.py
+          pyinstaller --noconfirm --clean --windowed --name KeygenClients key.py
+
+      - name: Package macOS .app as .zip
+        run: |
+          ditto -c -k --keepParent dist/StockRecette.app dist/StockRecette-macOS-Intel.zip
+          ditto -c -k --keepParent dist/KeygenClients.app dist/KeygenClients-macOS-Intel.zip
+
+      - name: Create macOS .dmg Installer
+        run: |
+          mkdir -p dmg_stage
+          cp -R dist/StockRecette.app dmg_stage/
+          ln -s /Applications dmg_stage/Applications
+          hdiutil create -volname "StockRecette" -srcfolder dmg_stage -ov -format UDZO dist/StockRecette-macOS-Intel.dmg
+
+      - name: Upload macOS Intel .app (.zip)
+        uses: actions/upload-artifact@v4
+        with:
+          name: StockRecette-macOS-Intel-App
+          path: dist/StockRecette-macOS-Intel.zip
+
+      - name: Upload Keygen macOS Intel .app (.zip)
+        uses: actions/upload-artifact@v4
+        with:
+          name: KeygenClients-macOS-Intel-App
+          path: dist/KeygenClients-macOS-Intel.zip
+
+      - name: Upload macOS Intel Installer (.dmg)
+        uses: actions/upload-artifact@v4
+        with:
+          name: StockRecette-macOS-Intel-Installer
+          path: dist/StockRecette-macOS-Intel.dmg
 
   release:
-    needs: [build-windows, build-macos]
+    needs: [build-windows, build-macos-arm64, build-macos-intel]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -128,6 +173,9 @@ jobs:
             artifacts/StockRecette-Windows-Executable/StockRecette.exe
             artifacts/KeygenClients-Windows-Executable/KeygenClients.exe
             artifacts/StockRecette-Windows-Installer/StockRecette-Setup.exe
-            artifacts/StockRecette-macOS-App/StockRecette-macOS.zip
-            artifacts/KeygenClients-macOS-App/KeygenClients-macOS.zip
-            artifacts/StockRecette-macOS-Installer/StockRecette-macOS.dmg
+            artifacts/StockRecette-macOS-AppleSilicon-App/StockRecette-macOS-AppleSilicon.zip
+            artifacts/KeygenClients-macOS-AppleSilicon-App/KeygenClients-macOS-AppleSilicon.zip
+            artifacts/StockRecette-macOS-AppleSilicon-Installer/StockRecette-macOS-AppleSilicon.dmg
+            artifacts/StockRecette-macOS-Intel-App/StockRecette-macOS-Intel.zip
+            artifacts/KeygenClients-macOS-Intel-App/KeygenClients-macOS-Intel.zip
+            artifacts/StockRecette-macOS-Intel-Installer/StockRecette-macOS-Intel.dmg
