@@ -101,17 +101,20 @@ CREDIT_TRANSLATIONS = {
     "pay_prompt": {"fr": "Montant du versement (Reste: {rem}) :", "ar": "مبلغ الدفعة (الباقي: {rem}):"},
     "confirm_del": {"fr": "Supprimer la/les ligne(s) sélectionnée(s) ?", "ar": "هل تريد حذف السطر/الأسطر المحددة؟"},
     "export_ok": {"fr": "Crédits exportés avec succès.", "ar": "تم تصدير الديون بنجاح."},
+    "sync_client": {"fr": "Paiement Crédit Client", "ar": "دفعة كريدي زبون"},
+    "sync_fourn": {"fr": "Paiement Crédit Fournisseur", "ar": "دفعة كريدي مورد"},
 }
 
 
 class CreditsFrame(tk.Frame):
     """Embedded Client & Fournisseur Credits tab frame."""
 
-    def __init__(self, master, db_path: Path, lang: str = "fr", verify_pin_cb=None):
+    def __init__(self, master, db_path: Path, lang: str = "fr", verify_pin_cb=None, on_sync=None):
         super().__init__(master, bg=BG_APP)
         self.db_path = db_path
         self.lang = lang
         self.verify_pin_cb = verify_pin_cb
+        self.on_sync = on_sync
 
         self.party_type_var = tk.StringVar(value="client")
         self.filter_var = tk.StringVar(value="all")
@@ -451,13 +454,23 @@ class CreditsFrame(tk.Frame):
             return
 
         with sqlite3.connect(self.db_path) as conn:
+            p_type = self.party_type_var.get()
+            desc = self.ent_desc.get().strip()
             conn.execute(
                 """
                 INSERT INTO credits (credit_date, party_type, party_name, phone, description, total_amount, paid_amount)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
-                (d_str, self.party_type_var.get(), name, self.ent_phone.get().strip(), self.ent_desc.get().strip(), total, paid),
+                (d_str, p_type, name, self.ent_phone.get().strip(), desc, total, paid),
             )
+            if paid > 0:
+                op_type = "sortie" if p_type == "client" else "entree"
+                prefix = self.t("sync_client") if p_type == "client" else self.t("sync_fourn")
+                item_lbl = f"{prefix}: {desc}" if desc else f"{prefix}: {name}"
+                conn.execute(
+                    "INSERT INTO operations (op_date, op_type, client_name, item_name, quantity, unit_price, total) VALUES (?, ?, ?, ?, 1, ?, ?)",
+                    (d_str, op_type, name, item_lbl, paid, paid),
+                )
             conn.commit()
 
         self.ent_name.delete(0, tk.END)
@@ -467,6 +480,8 @@ class CreditsFrame(tk.Frame):
         self.ent_paid.delete(0, tk.END)
         self.ent_paid.insert(0, "0")
         self.refresh_data()
+        if self.on_sync is not None:
+            self.on_sync()
 
     def _get_selected_id(self, item_iid) -> int:
         vals = self.tree.item(item_iid, "values")
@@ -479,10 +494,13 @@ class CreditsFrame(tk.Frame):
             return
         cid = self._get_selected_id(sel[0])
         with sqlite3.connect(self.db_path) as conn:
-            row = conn.execute("SELECT total_amount, paid_amount FROM credits WHERE id = ?", (cid,)).fetchone()
+            row = conn.execute(
+                "SELECT party_type, party_name, description, total_amount, paid_amount FROM credits WHERE id = ?",
+                (cid,),
+            ).fetchone()
         if not row:
             return
-        total, paid = row
+        p_type, p_name, desc, total, paid = row
         rem = max(0.0, total - paid)
         if rem <= 0:
             messagebox.showinfo(self.t("done"), self.t("status_paid"))
@@ -508,8 +526,17 @@ class CreditsFrame(tk.Frame):
         new_paid = min(total, paid + amt)
         with sqlite3.connect(self.db_path) as conn:
             conn.execute("UPDATE credits SET paid_amount = ? WHERE id = ?", (new_paid, cid))
+            op_type = "sortie" if p_type == "client" else "entree"
+            prefix = self.t("sync_client") if p_type == "client" else self.t("sync_fourn")
+            item_lbl = f"{prefix}: {desc}" if desc else f"{prefix}: {p_name}"
+            conn.execute(
+                "INSERT INTO operations (op_date, op_type, client_name, item_name, quantity, unit_price, total) VALUES (?, ?, ?, ?, 1, ?, ?)",
+                (date.today().isoformat(), op_type, p_name, item_lbl, amt, amt),
+            )
             conn.commit()
         self.refresh_data()
+        if self.on_sync is not None:
+            self.on_sync()
 
     def _delete_selected(self):
         sel = self.tree.selection()

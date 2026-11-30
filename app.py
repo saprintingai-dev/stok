@@ -34,7 +34,7 @@ def get_data_dir() -> Path:
 
 DB_NAME = get_data_dir() / "recette_stock.db"
 APP_NAME = "Smart Speed Manager (SSM)"
-APP_VERSION = "1.2.1"
+APP_VERSION = "1.2.2"
 APP_SECRET = "DzStock#2026!K9mP4xQ8@Prv"
 DEFAULT_PIN = "1234"
 DEFAULT_LANG = "fr"
@@ -553,7 +553,11 @@ class App(tk.Tk):
         self.tab_container.pack(fill="both", expand=True)
 
         self.credits_tab = CreditsFrame(
-            self.tab_container, db_path=DB_NAME, lang=self.lang, verify_pin_cb=self._prompt_and_verify_del_pin
+            self.tab_container,
+            db_path=DB_NAME,
+            lang=self.lang,
+            verify_pin_cb=self._prompt_and_verify_del_pin,
+            on_sync=self.refresh_data,
         )
         self.pdf_tab = PdfInkFrame(self.tab_container, lang=self.lang, on_send_to_stock=self._receive_from_pdf)
         self._update_nav_bar()
@@ -591,10 +595,12 @@ class App(tk.Tk):
             self.pdf_tab.pack_forget()
 
         if tab_name == "credits" and self.credits_tab is not None:
+            self.credits_tab.refresh_data()
             self.credits_tab.pack(fill="both", expand=True)
         elif tab_name == "pdf" and self.pdf_tab is not None:
             self.pdf_tab.pack(fill="both", expand=True)
         elif self.shell is not None:
+            self.refresh_data()
             self.shell.pack(fill="both", expand=True)
         self._update_nav_bar()
 
