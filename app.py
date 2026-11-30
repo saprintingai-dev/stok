@@ -34,7 +34,7 @@ def get_data_dir() -> Path:
 
 DB_NAME = get_data_dir() / "recette_stock.db"
 APP_NAME = "Smart Speed Manager (SSM)"
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.2.1"
 APP_SECRET = "DzStock#2026!K9mP4xQ8@Prv"
 DEFAULT_PIN = "1234"
 DEFAULT_LANG = "fr"
@@ -141,6 +141,7 @@ TRANSLATIONS = {
     "update_btn": {"fr": "Mettre à jour", "ar": "تحديث العملية"},
     "cancel_btn": {"fr": "Annuler", "ar": "إلغاء"},
     "item_lbl": {"fr": "Produit / Désignation", "ar": "المنتج / البيان"},
+    "client_lbl": {"fr": "Client", "ar": "الزبون"},
     "date_lbl": {"fr": "Date", "ar": "التاريخ"},
     "qty_lbl": {"fr": "Qté", "ar": "الكمية"},
     "price_lbl": {"fr": "Prix unitaire", "ar": "سعر الوحدة"},
@@ -246,6 +247,7 @@ def init_db():
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 op_date TEXT NOT NULL,
                 op_type TEXT NOT NULL CHECK(op_type IN ('entree', 'sortie')),
+                client_name TEXT DEFAULT '',
                 item_name TEXT NOT NULL,
                 quantity REAL NOT NULL,
                 unit_price REAL NOT NULL,
@@ -253,6 +255,9 @@ def init_db():
             )
             """
         )
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(operations)").fetchall()]
+        if "client_name" not in cols:
+            conn.execute("ALTER TABLE operations ADD COLUMN client_name TEXT DEFAULT ''")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_operations_date_type ON operations(op_date, op_type)")
         conn.execute(
             """
@@ -1047,16 +1052,22 @@ class App(tk.Tk):
         self.entry_date.insert(0, date.today().isoformat())
         self.entry_date.pack(ipady=5)
 
+        client_box = tk.Frame(fields_row, bg=BG_CARD)
+        client_box.pack(side=flow_start, fill="x", expand=True, padx=4)
+        tk.Label(client_box, text=self.t("client_lbl"), bg=BG_CARD, fg=TEXT_MUTED, font=(FONT_FAMILY, 8)).pack(anchor=anchor_dir)
+        self.entry_client = ttk.Combobox(client_box, font=(FONT_FAMILY, 10), justify=entry_justify, style="Modern.TCombobox")
+        self.entry_client.pack(fill="x", ipady=2)
+
         item_box = tk.Frame(fields_row, bg=BG_CARD)
         item_box.pack(side=flow_start, fill="x", expand=True, padx=6)
-        tk.Label(item_box, text=self.t("item_lbl"), bg=BG_CARD, fg=TEXT_MUTED, font=("Segoe UI", 8)).pack(anchor=anchor_dir)
-        self.entry_item = ttk.Combobox(item_box, font=("Segoe UI", 10), justify=entry_justify, style="Modern.TCombobox")
+        tk.Label(item_box, text=self.t("item_lbl"), bg=BG_CARD, fg=TEXT_MUTED, font=(FONT_FAMILY, 8)).pack(anchor=anchor_dir)
+        self.entry_item = ttk.Combobox(item_box, font=(FONT_FAMILY, 10), justify=entry_justify, style="Modern.TCombobox")
         self.entry_item.pack(fill="x", ipady=2)
         self.entry_item.bind("<KeyRelease>", self._filter_item_suggestions)
 
         for w in (self.entry_qty, self.entry_price):
             w.bind("<KeyRelease>", self._update_preview)
-        for w in (self.entry_item, self.entry_qty, self.entry_price, self.entry_date):
+        for w in (self.entry_client, self.entry_item, self.entry_qty, self.entry_price, self.entry_date):
             w.bind("<Return>", lambda e: self.save_operation())
 
         filter_row = tk.Frame(main, bg=BG_APP)
@@ -1137,9 +1148,9 @@ class App(tk.Tk):
         table_card.pack(fill="both", expand=True)
 
         if is_rtl:
-            columns = ("total", "price", "qty", "item", "type", "date", "id")
+            columns = ("total", "price", "qty", "item", "client", "type", "date", "id")
         else:
-            columns = ("id", "date", "type", "item", "qty", "price", "total")
+            columns = ("id", "date", "type", "client", "item", "qty", "price", "total")
 
         self.tree = ttk.Treeview(
             table_card, columns=columns, show="headings", style="Modern.Treeview", selectmode="extended"
@@ -1150,11 +1161,12 @@ class App(tk.Tk):
             "price": self.t("price_lbl"),
             "qty": self.t("qty_lbl"),
             "item": self.t("item_lbl"),
+            "client": self.t("client_lbl"),
             "type": self.t("col_type"),
             "date": self.t("date_lbl"),
             "id": "#",
         }
-        widths = {"total": 120, "price": 110, "qty": 80, "item": 290, "type": 135, "date": 110, "id": 50}
+        widths = {"total": 100, "price": 95, "qty": 65, "item": 215, "client": 145, "type": 120, "date": 95, "id": 45}
 
         for col in columns:
             self.tree.heading(col, text=self.headers[col], command=lambda c=col: self._sort_by_column(c))
@@ -1347,6 +1359,7 @@ class App(tk.Tk):
         self._add_hover(self.btn_save, NAVY_DARK, NAVY_HOVER)
         self.btn_cancel_edit.pack_forget()
 
+        self.entry_client.set("")
         self.entry_item.set("")
         self.entry_qty.delete(0, tk.END)
         self.entry_qty.insert(0, "1")
@@ -1370,18 +1383,19 @@ class App(tk.Tk):
         op_id = self._get_selected_id(selected[0])
         with sqlite3.connect(DB_NAME) as conn:
             row = conn.execute(
-                "SELECT id, op_date, op_type, item_name, quantity, unit_price FROM operations WHERE id = ?",
+                "SELECT id, op_date, op_type, COALESCE(client_name, ''), item_name, quantity, unit_price FROM operations WHERE id = ?",
                 (op_id,),
             ).fetchone()
         if not row:
             return
 
-        rid, op_date, op_type, item_name, qty, price = row
+        rid, op_date, op_type, client_name, item_name, qty, price = row
         self.editing_id = rid
         self._set_op_type(op_type)
 
         self.entry_date.delete(0, tk.END)
         self.entry_date.insert(0, op_date)
+        self.entry_client.set(client_name)
         self.entry_item.set(item_name)
         self.entry_qty.delete(0, tk.END)
         self.entry_qty.insert(0, f"{qty:g}")
@@ -1398,6 +1412,7 @@ class App(tk.Tk):
 
     def save_operation(self):
         op_date = self.entry_date.get().strip()
+        client_name = self.entry_client.get().strip()
         item_name = self.entry_item.get().strip()
         op_type = self.op_type_var.get()
 
@@ -1427,15 +1442,15 @@ class App(tk.Tk):
                 conn.execute(
                     """
                     UPDATE operations
-                    SET op_date = ?, op_type = ?, item_name = ?, quantity = ?, unit_price = ?, total = ?
+                    SET op_date = ?, op_type = ?, client_name = ?, item_name = ?, quantity = ?, unit_price = ?, total = ?
                     WHERE id = ?
                     """,
-                    (op_date, op_type, item_name, qty, price, total, self.editing_id),
+                    (op_date, op_type, client_name, item_name, qty, price, total, self.editing_id),
                 )
             else:
                 conn.execute(
-                    "INSERT INTO operations (op_date, op_type, item_name, quantity, unit_price, total) VALUES (?, ?, ?, ?, ?, ?)",
-                    (op_date, op_type, item_name, qty, price, total),
+                    "INSERT INTO operations (op_date, op_type, client_name, item_name, quantity, unit_price, total) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (op_date, op_type, client_name, item_name, qty, price, total),
                 )
             conn.commit()
 
@@ -1499,8 +1514,8 @@ class App(tk.Tk):
 
         search_q = self.search_var.get().strip()
         if search_q:
-            conditions.append("item_name LIKE ?")
-            params.append(f"%{search_q}%")
+            conditions.append("(item_name LIKE ? OR COALESCE(client_name, '') LIKE ?)")
+            params.extend([f"%{search_q}%", f"%{search_q}%"])
 
         where_sql = f"WHERE {' AND '.join(conditions)}" if conditions else ""
         return where_sql, params
@@ -1530,7 +1545,7 @@ class App(tk.Tk):
             self.profit_values = (s_today - p_today, s_month - p_month, s_all - p_all)
 
             rows = conn.execute(
-                f"SELECT id, op_date, op_type, item_name, quantity, unit_price, total FROM operations {where_sql} ORDER BY op_date DESC, id DESC",
+                f"SELECT id, op_date, op_type, COALESCE(client_name, ''), item_name, quantity, unit_price, total FROM operations {where_sql} ORDER BY op_date DESC, id DESC",
                 params,
             ).fetchall()
 
@@ -1541,6 +1556,24 @@ class App(tk.Tk):
                 ).fetchall()
             ]
             self.entry_item["values"] = self.all_items
+
+            clients_from_ops = [
+                r[0]
+                for r in conn.execute(
+                    "SELECT DISTINCT client_name FROM operations WHERE TRIM(COALESCE(client_name, '')) != '' ORDER BY client_name COLLATE NOCASE"
+                ).fetchall()
+            ]
+            clients_from_credits = []
+            try:
+                clients_from_credits = [
+                    r[0]
+                    for r in conn.execute(
+                        "SELECT DISTINCT party_name FROM credits WHERE TRIM(COALESCE(party_name, '')) != '' ORDER BY party_name COLLATE NOCASE"
+                    ).fetchall()
+                ]
+            except sqlite3.Error:
+                pass
+            self.entry_client["values"] = sorted(set(clients_from_ops + clients_from_credits), key=str.lower)
 
         for card_info, sales, purchases in [
             (self.card_today, s_today, p_today),
@@ -1570,7 +1603,7 @@ class App(tk.Tk):
         filtered_sales = 0.0
         filtered_purchases = 0.0
         for r in rows:
-            op_id, op_date, op_type, item_name, qty, price, total = r
+            op_id, op_date, op_type, client_name, item_name, qty, price, total = r
             if op_type == "sortie":
                 filtered_sales += total
                 type_label = self.t("sale_type")
@@ -1579,9 +1612,9 @@ class App(tk.Tk):
                 type_label = self.t("buy_type")
 
             if self.lang == "ar":
-                vals = (f"{total:,.2f}", f"{price:,.2f}", f"{qty:g}", item_name, type_label, op_date, op_id)
+                vals = (f"{total:,.2f}", f"{price:,.2f}", f"{qty:g}", item_name, client_name, type_label, op_date, op_id)
             else:
-                vals = (op_id, op_date, type_label, item_name, f"{qty:g}", f"{price:,.2f}", f"{total:,.2f}")
+                vals = (op_id, op_date, type_label, client_name, item_name, f"{qty:g}", f"{price:,.2f}", f"{total:,.2f}")
 
             self.tree.insert("", "end", values=vals, tags=(op_type,))
 
@@ -1694,10 +1727,10 @@ class App(tk.Tk):
             return
         with open(path, "w", newline="", encoding="utf-8-sig") as f:
             writer = csv.writer(f)
-            writer.writerow(["#", self.t("date_lbl"), self.t("col_type"), self.t("item_lbl"), self.t("qty_lbl"), self.t("price_lbl"), self.t("total_lbl")])
+            writer.writerow(["#", self.t("date_lbl"), self.t("col_type"), self.t("client_lbl"), self.t("item_lbl"), self.t("qty_lbl"), self.t("price_lbl"), self.t("total_lbl")])
             for k in self.tree.get_children(""):
-                v = self.tree.item(k, "values")
-                row = [v[6], v[5], v[4], v[3], v[2], v[1], v[0]] if self.lang == "ar" else list(v)
+                v = list(self.tree.item(k, "values"))
+                row = list(reversed(v)) if self.lang == "ar" else v
                 writer.writerow(row)
         messagebox.showinfo(self.t("done"), self.t("export_ok"))
 
