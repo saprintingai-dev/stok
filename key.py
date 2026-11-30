@@ -48,6 +48,34 @@ COLOR_BUY = "#dc2626"
 COLOR_BUY_BG = "#fef2f2"
 
 
+class FlatButton(tk.Label):
+    """Cross-platform button using tk.Label so bg/fg colors render properly on macOS and Windows."""
+
+    def __init__(self, master=None, command=None, activebackground=None, activeforeground=None, relief=None, **kwargs):
+        self._command = command
+        self._active_bg = activebackground
+        self._active_fg = activeforeground
+        kwargs.setdefault("cursor", "hand2")
+        super().__init__(master, **kwargs)
+        self.bind("<Button-1>", self._on_click)
+
+    def _on_click(self, event=None):
+        if self._command is not None:
+            self._command()
+
+    def configure(self, cnf=None, **kwargs):
+        if "command" in kwargs:
+            self._command = kwargs.pop("command")
+        if "activebackground" in kwargs:
+            self._active_bg = kwargs.pop("activebackground")
+        if "activeforeground" in kwargs:
+            self._active_fg = kwargs.pop("activeforeground")
+        kwargs.pop("relief", None)
+        return super().configure(cnf, **kwargs)
+
+    config = configure
+
+
 def enable_high_dpi():
     try:
         ctypes.windll.shcore.SetProcessDpiAwareness(1)
@@ -206,7 +234,7 @@ class KeygenApp(tk.Tk):
         action_row = tk.Frame(form_card, bg=BG_CARD)
         action_row.pack(fill="x", pady=(14, 0))
 
-        btn_gen = tk.Button(
+        btn_gen = FlatButton(
             action_row,
             text="Générer & Enregistrer",
             command=self.generate_and_save,
@@ -235,7 +263,7 @@ class KeygenApp(tk.Tk):
         )
         self.lbl_code.pack(side="left")
 
-        tk.Button(
+        FlatButton(
             action_row,
             text="Copier le code",
             command=self.copy_current_code,
@@ -250,7 +278,7 @@ class KeygenApp(tk.Tk):
             cursor="hand2",
         ).pack(side="left", padx=(0, 8))
 
-        tk.Button(
+        FlatButton(
             action_row,
             text="Envoyer WhatsApp",
             command=self.send_whatsapp,
@@ -265,7 +293,7 @@ class KeygenApp(tk.Tk):
             cursor="hand2",
         ).pack(side="left")
 
-        tk.Button(
+        FlatButton(
             action_row,
             text="Vider",
             command=self.clear_form,
@@ -289,7 +317,7 @@ class KeygenApp(tk.Tk):
         ent_search.pack(side="left", ipady=5)
         ent_search.bind("<KeyRelease>", lambda e: self.refresh_table())
 
-        tk.Button(
+        FlatButton(
             bar,
             text="Supprimer",
             command=self.delete_selected,
@@ -305,7 +333,7 @@ class KeygenApp(tk.Tk):
             cursor="hand2",
         ).pack(side="right")
 
-        tk.Button(
+        FlatButton(
             bar,
             text="Exporter CSV",
             command=self.export_csv,

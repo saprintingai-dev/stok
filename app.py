@@ -31,7 +31,7 @@ def get_data_dir() -> Path:
 
 DB_NAME = get_data_dir() / "recette_stock.db"
 APP_NAME = "Smart Speed Manager (SSM)"
-APP_VERSION = "1.0.4"
+APP_VERSION = "1.0.5"
 APP_SECRET = "DzStock#2026!K9mP4xQ8@Prv"
 DEFAULT_PIN = "1234"
 DEFAULT_LANG = "fr"
@@ -49,11 +49,43 @@ INPUT_BORDER = "#cbd5e1"
 TEXT_MAIN = "#0f172a"
 TEXT_MUTED = "#64748b"
 COLOR_PRIMARY = "#2563eb"
+COLOR_BLUE_DARK = "#1d4ed8"
 COLOR_SALE = "#059669"
 COLOR_SALE_BG = "#ecfdf5"
+COLOR_SALE_BORDER = "#a7f3d0"
 COLOR_BUY = "#dc2626"
 COLOR_BUY_BG = "#fef2f2"
+COLOR_BUY_BORDER = "#fecaca"
 COLOR_WARN_BG = "#fef3c7"
+FONT_FAMILY = "Helvetica Neue" if platform.system() == "Darwin" else "Segoe UI"
+
+
+class FlatButton(tk.Label):
+    """Cross-platform button using tk.Label so bg/fg colors render properly on macOS and Windows."""
+
+    def __init__(self, master=None, command=None, activebackground=None, activeforeground=None, relief=None, **kwargs):
+        self._command = command
+        self._active_bg = activebackground
+        self._active_fg = activeforeground
+        kwargs.setdefault("cursor", "hand2")
+        super().__init__(master, **kwargs)
+        self.bind("<Button-1>", self._on_click)
+
+    def _on_click(self, event=None):
+        if self._command is not None:
+            self._command()
+
+    def configure(self, cnf=None, **kwargs):
+        if "command" in kwargs:
+            self._command = kwargs.pop("command")
+        if "activebackground" in kwargs:
+            self._active_bg = kwargs.pop("activebackground")
+        if "activeforeground" in kwargs:
+            self._active_fg = kwargs.pop("activeforeground")
+        kwargs.pop("relief", None)
+        return super().configure(cnf, **kwargs)
+
+    config = configure
 
 TRANSLATIONS = {
     "app_title": {"fr": "Smart Speed Manager (SSM) - Gestion Achats, Ventes & Recettes", "ar": "Smart Speed Manager (SSM) - إدارة المشتريات والمبيعات والروسات"},
@@ -77,6 +109,9 @@ TRANSLATIONS = {
     "kpi_today": {"fr": "RECETTE DU JOUR", "ar": "روسات اليوم"},
     "kpi_month": {"fr": "RECETTE DU MOIS", "ar": "روسات الشهر"},
     "kpi_all": {"fr": "RECETTE TOTALE", "ar": "إجمالي الروسات (الكل)"},
+    "buys_today": {"fr": "ACHATS DU JOUR", "ar": "مشتريات اليوم"},
+    "buys_month": {"fr": "ACHATS DU MOIS", "ar": "مشتريات الشهر"},
+    "buys_all": {"fr": "ACHATS TOTAL", "ar": "إجمالي المشتريات"},
     "sales_short": {"fr": "Ventes", "ar": "مبيعات"},
     "buys_short": {"fr": "Achats", "ar": "مشتريات"},
     "profit_section": {"fr": "Bénéfice net (Ventes - Achats)", "ar": "الفائدة الصافية (المبيعات - المشتريات)"},
@@ -256,7 +291,7 @@ class ActivationWindow(tk.Tk):
         tk.Label(id_row, text=self.machine_id, bg=BLUE_SOFT, fg=NAVY_DARK, font=("Segoe UI", 11, "bold")).pack(
             side="left"
         )
-        tk.Button(
+        FlatButton(
             id_row,
             text="Copier",
             command=self._copy_id,
@@ -289,7 +324,7 @@ class ActivationWindow(tk.Tk):
         self.entry_code.bind("<Return>", lambda e: self._activate())
         self.entry_code.focus_set()
 
-        tk.Button(
+        FlatButton(
             card,
             text="Activer maintenant",
             command=self._activate,
@@ -489,7 +524,7 @@ class App(tk.Tk):
             font=("Segoe UI", 9),
         ).pack(anchor=anchor_dir, pady=(0, 16))
 
-        btn_new = tk.Button(
+        btn_new = FlatButton(
             sb_inner,
             text=self.t("new_op_btn"),
             command=self.cancel_edit,
@@ -510,7 +545,7 @@ class App(tk.Tk):
             ("export_btn", self.export_csv),
             ("backup_btn", self.backup_db),
         ]:
-            b = tk.Button(
+            b = FlatButton(
                 sb_inner,
                 text=self.t(key),
                 command=cmd,
@@ -565,7 +600,7 @@ class App(tk.Tk):
         bottom_sb = tk.Frame(sb_inner, bg=BG_SIDEBAR)
         bottom_sb.pack(side="bottom", fill="x")
 
-        btn_about = tk.Button(
+        btn_about = FlatButton(
             bottom_sb,
             text=f"ℹ  {self.t('about_btn')}",
             command=self.open_about_window,
@@ -581,7 +616,7 @@ class App(tk.Tk):
         btn_about.pack(fill="x", pady=(0, 8))
         self._add_hover(btn_about, "#f8fafc", "#f1f5f9")
 
-        btn_lang = tk.Button(
+        btn_lang = FlatButton(
             bottom_sb,
             text=f"🌐  {self.t('lang_toggle')}",
             command=self.toggle_language,
@@ -652,6 +687,21 @@ class App(tk.Tk):
         for c in range(3):
             cards_row.columnconfigure(c, weight=1)
 
+        buys_row = tk.Frame(main, bg=BG_APP)
+        buys_row.pack(fill="x", pady=(0, 8))
+
+        if is_rtl:
+            self.lbl_buy_all = self._create_buy_card(buys_row, self.t("buys_all"), 0, flow_start, flow_end, dark=True)
+            self.lbl_buy_month = self._create_buy_card(buys_row, self.t("buys_month"), 1, flow_start, flow_end, dark=False)
+            self.lbl_buy_today = self._create_buy_card(buys_row, self.t("buys_today"), 2, flow_start, flow_end, dark=False)
+        else:
+            self.lbl_buy_today = self._create_buy_card(buys_row, self.t("buys_today"), 0, flow_start, flow_end, dark=False)
+            self.lbl_buy_month = self._create_buy_card(buys_row, self.t("buys_month"), 1, flow_start, flow_end, dark=False)
+            self.lbl_buy_all = self._create_buy_card(buys_row, self.t("buys_all"), 2, flow_start, flow_end, dark=True)
+
+        for c in range(3):
+            buys_row.columnconfigure(c, weight=1)
+
         profit_header = tk.Frame(main, bg=BG_APP)
         profit_header.pack(fill="x", pady=(2, 6))
 
@@ -663,7 +713,7 @@ class App(tk.Tk):
             font=("Segoe UI", 9, "bold"),
         ).pack(side=flow_start, padx=4)
 
-        self.btn_change_pin = tk.Button(
+        self.btn_change_pin = FlatButton(
             profit_header,
             text=self.t("change_pin"),
             command=self.change_profit_pin,
@@ -679,7 +729,7 @@ class App(tk.Tk):
         )
         self.btn_change_pin.pack(side=flow_end, padx=6)
 
-        self.btn_toggle_profit = tk.Button(
+        self.btn_toggle_profit = FlatButton(
             profit_header,
             text=self.t("show_profit"),
             command=self.toggle_profit_visibility,
@@ -733,7 +783,7 @@ class App(tk.Tk):
         type_pills = tk.Frame(form_top, bg="#f1f5f9", padx=3, pady=3)
         type_pills.pack(side=flow_end)
 
-        self.btn_op_sale = tk.Button(
+        self.btn_op_sale = FlatButton(
             type_pills,
             text=self.t("sale_type"),
             command=lambda: self._set_op_type("sortie"),
@@ -745,7 +795,7 @@ class App(tk.Tk):
         )
         self.btn_op_sale.pack(side=flow_start, padx=3)
 
-        self.btn_op_buy = tk.Button(
+        self.btn_op_buy = FlatButton(
             type_pills,
             text=self.t("buy_type"),
             command=lambda: self._set_op_type("entree"),
@@ -764,7 +814,7 @@ class App(tk.Tk):
         btn_box = tk.Frame(fields_row, bg=BG_CARD)
         btn_box.pack(side=flow_end, padx=4, pady=(18, 0))
 
-        self.btn_save = tk.Button(
+        self.btn_save = FlatButton(
             btn_box,
             text=self.t("save_btn"),
             command=self.save_operation,
@@ -781,7 +831,7 @@ class App(tk.Tk):
         self.btn_save.pack(side=flow_end)
         self._add_hover(self.btn_save, NAVY_DARK, NAVY_HOVER)
 
-        self.btn_cancel_edit = tk.Button(
+        self.btn_cancel_edit = FlatButton(
             btn_box,
             text=self.t("cancel_btn"),
             command=self.cancel_edit,
@@ -853,7 +903,7 @@ class App(tk.Tk):
         self.entry_search.bind("<KeyRelease>", lambda e: self.refresh_data())
 
         for t_key, val in [("f_all", "all"), ("f_sales", "sortie"), ("f_buys", "entree")]:
-            btn = tk.Button(
+            btn = FlatButton(
                 filter_row,
                 text=self.t(t_key),
                 command=lambda v=val: self._set_type_filter(v),
@@ -881,7 +931,7 @@ class App(tk.Tk):
         self.entry_to.insert(0, date.today().isoformat())
         self.entry_to.pack(side=flow_start, ipady=4)
 
-        tk.Button(
+        FlatButton(
             self.custom_range_frame,
             text=self.t("apply_btn"),
             command=self.refresh_data,
@@ -897,7 +947,7 @@ class App(tk.Tk):
         if self.filter_period.get() == "custom":
             self.custom_range_frame.pack(side=flow_start)
 
-        btn_del = tk.Button(
+        btn_del = FlatButton(
             filter_row,
             text=self.t("del_btn"),
             command=self.delete_selected,
@@ -957,28 +1007,44 @@ class App(tk.Tk):
         scrollbar.pack(side="right", fill="y")
 
     def _create_kpi_card(self, parent, title, col, dark=False, anchor_dir="w"):
-        bg = NAVY_DARK if dark else BG_CARD
-        fg_title = "#cbd5e1" if dark else TEXT_MUTED
-        fg_val = "white" if dark else TEXT_MAIN
-        fg_sub = "#94a3b8" if dark else TEXT_MUTED
-        border = NAVY_DARK if dark else BORDER_COLOR
+        bg = COLOR_BLUE_DARK if dark else BLUE_SOFT
+        fg_title = "#dbeafe" if dark else COLOR_PRIMARY
+        fg_val = "white" if dark else COLOR_BLUE_DARK
+        fg_sub = "#bfdbfe" if dark else TEXT_MUTED
+        border = COLOR_BLUE_DARK if dark else BLUE_BORDER
 
-        card = tk.Frame(parent, bg=bg, highlightbackground=border, highlightthickness=1, padx=16, pady=10)
+        card = tk.Frame(parent, bg=bg, highlightbackground=border, highlightthickness=1, padx=16, pady=9)
         card.grid(row=0, column=col, sticky="ew", padx=5)
 
-        tk.Label(card, text=title, bg=bg, fg=fg_title, font=("Segoe UI", 9, "bold")).pack(anchor=anchor_dir)
-        lbl_net = tk.Label(card, text="0.00", bg=bg, fg=fg_val, font=("Segoe UI", 16, "bold"))
-        lbl_net.pack(anchor=anchor_dir, pady=(2, 3))
-        lbl_sub = tk.Label(card, text="", bg=bg, fg=fg_sub, font=("Segoe UI", 8))
+        tk.Label(card, text=title, bg=bg, fg=fg_title, font=(FONT_FAMILY, 9, "bold")).pack(anchor=anchor_dir)
+        lbl_net = tk.Label(card, text="0.00", bg=bg, fg=fg_val, font=(FONT_FAMILY, 16, "bold"))
+        lbl_net.pack(anchor=anchor_dir, pady=(2, 2))
+        lbl_sub = tk.Label(card, text="", bg=bg, fg=fg_sub, font=(FONT_FAMILY, 8))
         lbl_sub.pack(anchor=anchor_dir)
         return lbl_net, lbl_sub, dark
 
-    def _create_profit_card(self, parent, title, col, flow_start, flow_end):
-        card = tk.Frame(parent, bg=BG_CARD, highlightbackground=BORDER_COLOR, highlightthickness=1, padx=14, pady=8)
+    def _create_buy_card(self, parent, title, col, flow_start, flow_end, dark=False):
+        bg = COLOR_BUY if dark else COLOR_BUY_BG
+        fg_title = "#fee2e2" if dark else COLOR_BUY
+        fg_val = "white" if dark else COLOR_BUY
+        border = COLOR_BUY if dark else COLOR_BUY_BORDER
+
+        card = tk.Frame(parent, bg=bg, highlightbackground=border, highlightthickness=1, padx=14, pady=7)
         card.grid(row=0, column=col, sticky="ew", padx=5)
 
-        tk.Label(card, text=title, bg=BG_CARD, fg=TEXT_MUTED, font=("Segoe UI", 8, "bold")).pack(side=flow_start)
-        lbl_val = tk.Label(card, text="••••••", bg=BG_CARD, fg=TEXT_MUTED, font=("Segoe UI", 12, "bold"))
+        tk.Label(card, text=title, bg=bg, fg=fg_title, font=(FONT_FAMILY, 8, "bold")).pack(side=flow_start)
+        lbl_val = tk.Label(card, text="0.00", bg=bg, fg=fg_val, font=(FONT_FAMILY, 12, "bold"))
+        lbl_val.pack(side=flow_end)
+        return lbl_val
+
+    def _create_profit_card(self, parent, title, col, flow_start, flow_end):
+        card = tk.Frame(
+            parent, bg=COLOR_SALE_BG, highlightbackground=COLOR_SALE_BORDER, highlightthickness=1, padx=14, pady=8
+        )
+        card.grid(row=0, column=col, sticky="ew", padx=5)
+
+        tk.Label(card, text=title, bg=COLOR_SALE_BG, fg=COLOR_SALE, font=(FONT_FAMILY, 8, "bold")).pack(side=flow_start)
+        lbl_val = tk.Label(card, text="••••••", bg=COLOR_SALE_BG, fg=COLOR_SALE, font=(FONT_FAMILY, 12, "bold"))
         lbl_val.pack(side=flow_end)
         return lbl_val
 
@@ -1036,12 +1102,12 @@ class App(tk.Tk):
                 (self.lbl_profit_month, p_month),
                 (self.lbl_profit_all, p_all),
             ]:
-                color = COLOR_SALE if val > 0 else (COLOR_BUY if val < 0 else TEXT_MAIN)
+                color = COLOR_BUY if val < 0 else COLOR_SALE
                 lbl.config(text=f"{val:,.2f}", fg=color)
         else:
-            self.btn_toggle_profit.config(text=self.t("show_profit"), bg=NAVY_DARK)
+            self.btn_toggle_profit.config(text=self.t("show_profit"), bg=COLOR_SALE)
             for lbl in (self.lbl_profit_today, self.lbl_profit_month, self.lbl_profit_all):
-                lbl.config(text="••••••", fg=TEXT_MUTED)
+                lbl.config(text="••••••", fg=COLOR_SALE)
 
     def _set_op_type(self, value):
         self.op_type_var.set(value)
@@ -1050,10 +1116,10 @@ class App(tk.Tk):
     def _update_op_type_buttons(self):
         if self.op_type_var.get() == "sortie":
             self.btn_op_sale.config(bg=COLOR_SALE, fg="white")
-            self.btn_op_buy.config(bg="#f1f5f9", fg=TEXT_MUTED)
+            self.btn_op_buy.config(bg="#f1f5f9", fg=COLOR_BUY)
         else:
             self.btn_op_buy.config(bg=COLOR_BUY, fg="white")
-            self.btn_op_sale.config(bg="#f1f5f9", fg=TEXT_MUTED)
+            self.btn_op_sale.config(bg="#f1f5f9", fg=COLOR_SALE)
 
     def _set_period_filter(self, val):
         self.filter_period.set(val)
@@ -1083,9 +1149,11 @@ class App(tk.Tk):
 
         for val, btn in self.type_buttons.items():
             if self.filter_type.get() == val:
-                btn.config(bg=NAVY_DARK, fg="white", highlightthickness=0)
+                active_bg = COLOR_SALE if val == "sortie" else (COLOR_BUY if val == "entree" else COLOR_PRIMARY)
+                btn.config(bg=active_bg, fg="white", highlightthickness=0)
             else:
-                btn.config(bg=BG_CARD, fg=TEXT_MAIN, highlightthickness=1, highlightbackground=BORDER_COLOR)
+                idle_fg = COLOR_SALE if val == "sortie" else (COLOR_BUY if val == "entree" else TEXT_MAIN)
+                btn.config(bg=BG_CARD, fg=idle_fg, highlightthickness=1, highlightbackground=BORDER_COLOR)
 
     def _filter_item_suggestions(self, event=None):
         if event and event.keysym in ("Up", "Down", "Left", "Right", "Return", "Escape", "Tab"):
@@ -1309,9 +1377,12 @@ class App(tk.Tk):
             if is_dark:
                 lbl_recette.config(text=f"{sales:,.2f}", fg="white")
             else:
-                rec_color = COLOR_SALE if sales > 0 else TEXT_MAIN
-                lbl_recette.config(text=f"{sales:,.2f}", fg=rec_color)
+                lbl_recette.config(text=f"{sales:,.2f}", fg=COLOR_BLUE_DARK)
             lbl_sub.config(text=f"{self.t('sales_short')}: {sales:,.2f}   •   {self.t('buys_short')}: {purchases:,.2f}")
+
+        self.lbl_buy_today.config(text=f"{p_today:,.2f}")
+        self.lbl_buy_month.config(text=f"{p_month:,.2f}")
+        self.lbl_buy_all.config(text=f"{p_all:,.2f}")
 
         self._render_profit_cards()
 
@@ -1548,7 +1619,7 @@ class App(tk.Tk):
             highlightthickness=1,
         ).pack(pady=(4, 16))
 
-        btn_close = tk.Button(
+        btn_close = FlatButton(
             card,
             text=self.t("close_btn"),
             command=win.destroy,
