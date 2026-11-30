@@ -155,7 +155,7 @@ jobs:
 
   release:
     needs: [build-windows, build-macos-arm64, build-macos-intel]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: always() && startsWith(github.ref, 'refs/tags/v') && (needs.build-windows.result == 'success' || needs.build-macos-intel.result == 'success' || needs.build-macos-arm64.result == 'success')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -168,13 +168,4 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            artifacts/StockRecette-Windows-Executable/StockRecette.exe
-            artifacts/KeygenClients-Windows-Executable/KeygenClients.exe
-            artifacts/StockRecette-Windows-Installer/StockRecette-Setup.exe
-            artifacts/StockRecette-macOS-AppleSilicon-App/StockRecette-macOS-AppleSilicon.zip
-            artifacts/KeygenClients-macOS-AppleSilicon-App/KeygenClients-macOS-AppleSilicon.zip
-            artifacts/StockRecette-macOS-AppleSilicon-Installer/StockRecette-macOS-AppleSilicon.dmg
-            artifacts/StockRecette-macOS-Intel-App/StockRecette-macOS-Intel.zip
-            artifacts/KeygenClients-macOS-Intel-App/KeygenClients-macOS-Intel.zip
-            artifacts/StockRecette-macOS-Intel-Installer/StockRecette-macOS-Intel.dmg
+          files: artifacts/*/*
