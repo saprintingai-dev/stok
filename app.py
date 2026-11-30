@@ -31,7 +31,7 @@ def get_data_dir() -> Path:
 
 DB_NAME = get_data_dir() / "recette_stock.db"
 APP_NAME = "Smart Speed Manager (SSM)"
-APP_VERSION = "1.0.3"
+APP_VERSION = "1.0.4"
 APP_SECRET = "DzStock#2026!K9mP4xQ8@Prv"
 DEFAULT_PIN = "1234"
 DEFAULT_LANG = "fr"
@@ -76,10 +76,10 @@ TRANSLATIONS = {
     "dash_title": {"fr": "Tableau de bord Achats & Ventes", "ar": "لوحة متابعة المشتريات والمبيعات"},
     "kpi_today": {"fr": "RECETTE DU JOUR", "ar": "روسات اليوم"},
     "kpi_month": {"fr": "RECETTE DU MOIS", "ar": "روسات الشهر"},
-    "kpi_all": {"fr": "RECETTE NETTE (TOTAL)", "ar": "صافي الروسات (الكل)"},
+    "kpi_all": {"fr": "RECETTE TOTALE", "ar": "إجمالي الروسات (الكل)"},
     "sales_short": {"fr": "Ventes", "ar": "مبيعات"},
     "buys_short": {"fr": "Achats", "ar": "مشتريات"},
-    "profit_section": {"fr": "Bénéfice estimé (Marge sur ventes)", "ar": "الفائدة التقديرية (الربح الصافي من المبيعات)"},
+    "profit_section": {"fr": "Bénéfice net (Ventes - Achats)", "ar": "الفائدة الصافية (المبيعات - المشتريات)"},
     "show_profit": {"fr": "🔒 Afficher bénéfice", "ar": "🔒 إظهار الفائدة"},
     "hide_profit": {"fr": "👁 Masquer bénéfice", "ar": "👁 إخفاء الفائدة"},
     "change_pin": {"fr": "Changer PIN", "ar": "تغيير الكود"},
@@ -1285,25 +1285,7 @@ class App(tk.Tk):
                 (today_str, today_str, month_prefix, month_prefix),
             ).fetchone()
 
-            self.profit_values = conn.execute(
-                """
-                WITH avg_cost AS (
-                    SELECT item_name,
-                           CASE WHEN SUM(quantity) > 0 THEN SUM(total) / SUM(quantity) ELSE 0 END AS unit_cost
-                    FROM operations
-                    WHERE op_type = 'entree'
-                    GROUP BY item_name
-                )
-                SELECT
-                    COALESCE(SUM(CASE WHEN o.op_date = ? THEN o.total - (o.quantity * COALESCE(c.unit_cost, 0)) ELSE 0 END), 0),
-                    COALESCE(SUM(CASE WHEN o.op_date LIKE ? THEN o.total - (o.quantity * COALESCE(c.unit_cost, 0)) ELSE 0 END), 0),
-                    COALESCE(SUM(o.total - (o.quantity * COALESCE(c.unit_cost, 0))), 0)
-                FROM operations o
-                LEFT JOIN avg_cost c ON o.item_name = c.item_name
-                WHERE o.op_type = 'sortie'
-                """,
-                (today_str, month_prefix),
-            ).fetchone()
+            self.profit_values = (s_today - p_today, s_month - p_month, s_all - p_all)
 
             rows = conn.execute(
                 f"SELECT id, op_date, op_type, item_name, quantity, unit_price, total FROM operations {where_sql} ORDER BY op_date DESC, id DESC",
@@ -1323,13 +1305,12 @@ class App(tk.Tk):
             (self.card_month, s_month, p_month),
             (self.card_all, s_all, p_all),
         ]:
-            net = sales - purchases
-            lbl_net, lbl_sub, is_dark = card_info
+            lbl_recette, lbl_sub, is_dark = card_info
             if is_dark:
-                lbl_net.config(text=f"{net:,.2f}", fg="white")
+                lbl_recette.config(text=f"{sales:,.2f}", fg="white")
             else:
-                net_color = COLOR_SALE if net > 0 else (COLOR_BUY if net < 0 else TEXT_MAIN)
-                lbl_net.config(text=f"{net:,.2f}", fg=net_color)
+                rec_color = COLOR_SALE if sales > 0 else TEXT_MAIN
+                lbl_recette.config(text=f"{sales:,.2f}", fg=rec_color)
             lbl_sub.config(text=f"{self.t('sales_short')}: {sales:,.2f}   •   {self.t('buys_short')}: {purchases:,.2f}")
 
         self._render_profit_cards()
