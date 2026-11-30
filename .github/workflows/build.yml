@@ -66,18 +66,16 @@ jobs:
         run: |
           curl -sSL -o /tmp/python.pkg https://www.python.org/ftp/python/3.12.8/python-3.12.8-macos11.pkg
           sudo installer -pkg /tmp/python.pkg -target /
-          PY="/Library/Frameworks/Python.framework/Versions/3.12/bin/python3"
-          echo "PY=$PY" >> $GITHUB_ENV
-          file "$PY"
-          "$PY" -c "import tkinter; print('TkVersion:', tkinter.TkVersion)"
+          echo "/Library/Frameworks/Python.framework/Versions/3.12/bin" >> $GITHUB_PATH
+          /Library/Frameworks/Python.framework/Versions/3.12/bin/python3 -c "import tkinter; print('TkVersion:', tkinter.TkVersion)"
 
       - name: Install PyInstaller
-        run: "$PY" -m pip install --upgrade pip pyinstaller
+        run: python3 -m pip install --upgrade pip pyinstaller
 
       - name: Build macOS Universal2 .app (PyInstaller)
         run: |
-          "$PY" -m PyInstaller --noconfirm --clean --windowed --target-arch universal2 --name StockRecette app.py
-          "$PY" -m PyInstaller --noconfirm --clean --windowed --target-arch universal2 --name KeygenClients key.py
+          python3 -m PyInstaller --noconfirm --clean --windowed --target-arch universal2 --name StockRecette app.py
+          python3 -m PyInstaller --noconfirm --clean --windowed --target-arch universal2 --name KeygenClients key.py
           lipo -info dist/StockRecette.app/Contents/MacOS/StockRecette
           lipo -info dist/KeygenClients.app/Contents/MacOS/KeygenClients
 
