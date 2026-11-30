@@ -56,7 +56,7 @@ jobs:
           path: installer_out/StockRecette-Setup.exe
 
   build-macos-arm64:
-    runs-on: macos-15
+    runs-on: macos-14
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
