@@ -62,21 +62,24 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Verify Tkinter availability
-        run: python -c "import tkinter; print(tkinter.TkVersion)"
+      - name: Install Universal2 Python 3.12 (Intel + Apple Silicon)
+        run: |
+          curl -sSL -o /tmp/python.pkg https://www.python.org/ftp/python/3.12.8/python-3.12.8-macos11.pkg
+          sudo installer -pkg /tmp/python.pkg -target /
+          PY="/Library/Frameworks/Python.framework/Versions/3.12/bin/python3"
+          echo "PY=$PY" >> $GITHUB_ENV
+          file "$PY"
+          "$PY" -c "import tkinter; print('TkVersion:', tkinter.TkVersion)"
 
       - name: Install PyInstaller
-        run: python -m pip install --upgrade pip pyinstaller
+        run: "$PY" -m pip install --upgrade pip pyinstaller
 
-      - name: Build macOS .app (PyInstaller)
+      - name: Build macOS Universal2 .app (PyInstaller)
         run: |
-          pyinstaller --noconfirm --clean --windowed --name StockRecette app.py
-          pyinstaller --noconfirm --clean --windowed --name KeygenClients key.py
+          "$PY" -m PyInstaller --noconfirm --clean --windowed --target-arch universal2 --name StockRecette app.py
+          "$PY" -m PyInstaller --noconfirm --clean --windowed --target-arch universal2 --name KeygenClients key.py
+          lipo -info dist/StockRecette.app/Contents/MacOS/StockRecette
+          lipo -info dist/KeygenClients.app/Contents/MacOS/KeygenClients
 
       - name: Package macOS .app as .zip
         run: |
