@@ -31,7 +31,7 @@ def get_data_dir() -> Path:
 
 DB_NAME = get_data_dir() / "recette_stock.db"
 APP_NAME = "Smart Speed Manager (SSM)"
-APP_VERSION = "1.0.5"
+APP_VERSION = "1.0.6"
 APP_SECRET = "DzStock#2026!K9mP4xQ8@Prv"
 DEFAULT_PIN = "1234"
 DEFAULT_LANG = "fr"
@@ -56,6 +56,9 @@ COLOR_SALE_BORDER = "#a7f3d0"
 COLOR_BUY = "#dc2626"
 COLOR_BUY_BG = "#fef2f2"
 COLOR_BUY_BORDER = "#fecaca"
+COLOR_VENTES = "#ea580c"
+COLOR_VENTES_BG = "#fff7ed"
+COLOR_VENTES_BORDER = "#fed7aa"
 COLOR_WARN_BG = "#fef3c7"
 FONT_FAMILY = "Helvetica Neue" if platform.system() == "Darwin" else "Segoe UI"
 
@@ -112,6 +115,9 @@ TRANSLATIONS = {
     "buys_today": {"fr": "ACHATS DU JOUR", "ar": "مشتريات اليوم"},
     "buys_month": {"fr": "ACHATS DU MOIS", "ar": "مشتريات الشهر"},
     "buys_all": {"fr": "ACHATS TOTAL", "ar": "إجمالي المشتريات"},
+    "sales_today": {"fr": "VENTES DU JOUR", "ar": "مبيعات اليوم"},
+    "sales_month": {"fr": "VENTES DU MOIS", "ar": "مبيعات الشهر"},
+    "sales_all": {"fr": "VENTES TOTAL", "ar": "إجمالي المبيعات"},
     "sales_short": {"fr": "Ventes", "ar": "مبيعات"},
     "buys_short": {"fr": "Achats", "ar": "مشتريات"},
     "profit_section": {"fr": "Bénéfice net (Ventes - Achats)", "ar": "الفائدة الصافية (المبيعات - المشتريات)"},
@@ -156,6 +162,7 @@ TRANSLATIONS = {
     "confirm_del_n": {"fr": "Supprimer les {n} opérations sélectionnées ?", "ar": "هل تريد حذف {n} عمليات محددة؟"},
     "pin_title": {"fr": "Code PIN", "ar": "الكود السري"},
     "pin_prompt": {"fr": "Entrez le code PIN pour afficher le bénéfice :", "ar": "أدخل الكود السري لإظهار الفائدة:"},
+    "pin_del_prompt": {"fr": "Entrez le code PIN pour supprimer :", "ar": "أدخل الكود السري لتأكيد الحذف:"},
     "pin_wrong": {"fr": "Code PIN incorrect", "ar": "الكود السري غير صحيح"},
     "pin_change_title": {"fr": "Changer le code PIN", "ar": "تغيير الكود"},
     "pin_old": {"fr": "Entrez le code PIN actuel :", "ar": "أدخل الكود السري الحالي:"},
@@ -688,19 +695,58 @@ class App(tk.Tk):
             cards_row.columnconfigure(c, weight=1)
 
         buys_row = tk.Frame(main, bg=BG_APP)
-        buys_row.pack(fill="x", pady=(0, 8))
+        buys_row.pack(fill="x", pady=(0, 6))
 
         if is_rtl:
-            self.lbl_buy_all = self._create_buy_card(buys_row, self.t("buys_all"), 0, flow_start, flow_end, dark=True)
-            self.lbl_buy_month = self._create_buy_card(buys_row, self.t("buys_month"), 1, flow_start, flow_end, dark=False)
-            self.lbl_buy_today = self._create_buy_card(buys_row, self.t("buys_today"), 2, flow_start, flow_end, dark=False)
+            self.lbl_buy_all = self._create_stat_card(
+                buys_row, self.t("buys_all"), 0, flow_start, flow_end, COLOR_BUY, COLOR_BUY_BG, COLOR_BUY_BORDER, dark=True
+            )
+            self.lbl_buy_month = self._create_stat_card(
+                buys_row, self.t("buys_month"), 1, flow_start, flow_end, COLOR_BUY, COLOR_BUY_BG, COLOR_BUY_BORDER, dark=False
+            )
+            self.lbl_buy_today = self._create_stat_card(
+                buys_row, self.t("buys_today"), 2, flow_start, flow_end, COLOR_BUY, COLOR_BUY_BG, COLOR_BUY_BORDER, dark=False
+            )
         else:
-            self.lbl_buy_today = self._create_buy_card(buys_row, self.t("buys_today"), 0, flow_start, flow_end, dark=False)
-            self.lbl_buy_month = self._create_buy_card(buys_row, self.t("buys_month"), 1, flow_start, flow_end, dark=False)
-            self.lbl_buy_all = self._create_buy_card(buys_row, self.t("buys_all"), 2, flow_start, flow_end, dark=True)
+            self.lbl_buy_today = self._create_stat_card(
+                buys_row, self.t("buys_today"), 0, flow_start, flow_end, COLOR_BUY, COLOR_BUY_BG, COLOR_BUY_BORDER, dark=False
+            )
+            self.lbl_buy_month = self._create_stat_card(
+                buys_row, self.t("buys_month"), 1, flow_start, flow_end, COLOR_BUY, COLOR_BUY_BG, COLOR_BUY_BORDER, dark=False
+            )
+            self.lbl_buy_all = self._create_stat_card(
+                buys_row, self.t("buys_all"), 2, flow_start, flow_end, COLOR_BUY, COLOR_BUY_BG, COLOR_BUY_BORDER, dark=True
+            )
 
         for c in range(3):
             buys_row.columnconfigure(c, weight=1)
+
+        sales_row = tk.Frame(main, bg=BG_APP)
+        sales_row.pack(fill="x", pady=(0, 6))
+
+        if is_rtl:
+            self.lbl_sale_all = self._create_stat_card(
+                sales_row, self.t("sales_all"), 0, flow_start, flow_end, COLOR_VENTES, COLOR_VENTES_BG, COLOR_VENTES_BORDER, dark=True
+            )
+            self.lbl_sale_month = self._create_stat_card(
+                sales_row, self.t("sales_month"), 1, flow_start, flow_end, COLOR_VENTES, COLOR_VENTES_BG, COLOR_VENTES_BORDER, dark=False
+            )
+            self.lbl_sale_today = self._create_stat_card(
+                sales_row, self.t("sales_today"), 2, flow_start, flow_end, COLOR_VENTES, COLOR_VENTES_BG, COLOR_VENTES_BORDER, dark=False
+            )
+        else:
+            self.lbl_sale_today = self._create_stat_card(
+                sales_row, self.t("sales_today"), 0, flow_start, flow_end, COLOR_VENTES, COLOR_VENTES_BG, COLOR_VENTES_BORDER, dark=False
+            )
+            self.lbl_sale_month = self._create_stat_card(
+                sales_row, self.t("sales_month"), 1, flow_start, flow_end, COLOR_VENTES, COLOR_VENTES_BG, COLOR_VENTES_BORDER, dark=False
+            )
+            self.lbl_sale_all = self._create_stat_card(
+                sales_row, self.t("sales_all"), 2, flow_start, flow_end, COLOR_VENTES, COLOR_VENTES_BG, COLOR_VENTES_BORDER, dark=True
+            )
+
+        for c in range(3):
+            sales_row.columnconfigure(c, weight=1)
 
         profit_header = tk.Frame(main, bg=BG_APP)
         profit_header.pack(fill="x", pady=(2, 6))
@@ -1013,38 +1059,38 @@ class App(tk.Tk):
         fg_sub = "#bfdbfe" if dark else TEXT_MUTED
         border = COLOR_BLUE_DARK if dark else BLUE_BORDER
 
-        card = tk.Frame(parent, bg=bg, highlightbackground=border, highlightthickness=1, padx=16, pady=9)
+        card = tk.Frame(parent, bg=bg, highlightbackground=border, highlightthickness=1, padx=14, pady=6)
         card.grid(row=0, column=col, sticky="ew", padx=5)
 
-        tk.Label(card, text=title, bg=bg, fg=fg_title, font=(FONT_FAMILY, 9, "bold")).pack(anchor=anchor_dir)
-        lbl_net = tk.Label(card, text="0.00", bg=bg, fg=fg_val, font=(FONT_FAMILY, 16, "bold"))
-        lbl_net.pack(anchor=anchor_dir, pady=(2, 2))
+        tk.Label(card, text=title, bg=bg, fg=fg_title, font=(FONT_FAMILY, 8, "bold")).pack(anchor=anchor_dir)
+        lbl_net = tk.Label(card, text="0.00", bg=bg, fg=fg_val, font=(FONT_FAMILY, 14, "bold"))
+        lbl_net.pack(anchor=anchor_dir, pady=(1, 1))
         lbl_sub = tk.Label(card, text="", bg=bg, fg=fg_sub, font=(FONT_FAMILY, 8))
         lbl_sub.pack(anchor=anchor_dir)
         return lbl_net, lbl_sub, dark
 
-    def _create_buy_card(self, parent, title, col, flow_start, flow_end, dark=False):
-        bg = COLOR_BUY if dark else COLOR_BUY_BG
-        fg_title = "#fee2e2" if dark else COLOR_BUY
-        fg_val = "white" if dark else COLOR_BUY
-        border = COLOR_BUY if dark else COLOR_BUY_BORDER
+    def _create_stat_card(self, parent, title, col, flow_start, flow_end, accent_color, soft_bg, soft_border, dark=False):
+        bg = accent_color if dark else soft_bg
+        fg_title = "white" if dark else accent_color
+        fg_val = "white" if dark else accent_color
+        border = accent_color if dark else soft_border
 
-        card = tk.Frame(parent, bg=bg, highlightbackground=border, highlightthickness=1, padx=14, pady=7)
+        card = tk.Frame(parent, bg=bg, highlightbackground=border, highlightthickness=1, padx=14, pady=5)
         card.grid(row=0, column=col, sticky="ew", padx=5)
 
         tk.Label(card, text=title, bg=bg, fg=fg_title, font=(FONT_FAMILY, 8, "bold")).pack(side=flow_start)
-        lbl_val = tk.Label(card, text="0.00", bg=bg, fg=fg_val, font=(FONT_FAMILY, 12, "bold"))
+        lbl_val = tk.Label(card, text="0.00", bg=bg, fg=fg_val, font=(FONT_FAMILY, 11, "bold"))
         lbl_val.pack(side=flow_end)
         return lbl_val
 
     def _create_profit_card(self, parent, title, col, flow_start, flow_end):
         card = tk.Frame(
-            parent, bg=COLOR_SALE_BG, highlightbackground=COLOR_SALE_BORDER, highlightthickness=1, padx=14, pady=8
+            parent, bg=COLOR_SALE_BG, highlightbackground=COLOR_SALE_BORDER, highlightthickness=1, padx=14, pady=6
         )
         card.grid(row=0, column=col, sticky="ew", padx=5)
 
         tk.Label(card, text=title, bg=COLOR_SALE_BG, fg=COLOR_SALE, font=(FONT_FAMILY, 8, "bold")).pack(side=flow_start)
-        lbl_val = tk.Label(card, text="••••••", bg=COLOR_SALE_BG, fg=COLOR_SALE, font=(FONT_FAMILY, 12, "bold"))
+        lbl_val = tk.Label(card, text="••••••", bg=COLOR_SALE_BG, fg=COLOR_SALE, font=(FONT_FAMILY, 11, "bold"))
         lbl_val.pack(side=flow_end)
         return lbl_val
 
@@ -1282,14 +1328,21 @@ class App(tk.Tk):
             return
         ids = [self._get_selected_id(item) for item in selected]
         msg = self.t("confirm_del_1") if len(ids) == 1 else self.t("confirm_del_n").format(n=len(ids))
-        if messagebox.askyesno(self.t("confirm"), msg):
-            placeholders = ",".join("?" for _ in ids)
-            with sqlite3.connect(DB_NAME) as conn:
-                conn.execute(f"DELETE FROM operations WHERE id IN ({placeholders})", ids)
-                conn.commit()
-            if str(self.editing_id) in [str(i) for i in ids]:
-                self._reset_form()
-            self.refresh_data()
+        if not messagebox.askyesno(self.t("confirm"), msg):
+            return
+        pin = simpledialog.askstring(self.t("pin_title"), self.t("pin_del_prompt"), show="*", parent=self)
+        if pin is None:
+            return
+        if not self._verify_pin(pin):
+            messagebox.showerror(self.t("err"), self.t("pin_wrong"))
+            return
+        placeholders = ",".join("?" for _ in ids)
+        with sqlite3.connect(DB_NAME) as conn:
+            conn.execute(f"DELETE FROM operations WHERE id IN ({placeholders})", ids)
+            conn.commit()
+        if str(self.editing_id) in [str(i) for i in ids]:
+            self._reset_form()
+        self.refresh_data()
 
     def _build_where_clause(self):
         today_str = date.today().isoformat()
@@ -1383,6 +1436,10 @@ class App(tk.Tk):
         self.lbl_buy_today.config(text=f"{p_today:,.2f}")
         self.lbl_buy_month.config(text=f"{p_month:,.2f}")
         self.lbl_buy_all.config(text=f"{p_all:,.2f}")
+
+        self.lbl_sale_today.config(text=f"{s_today:,.2f}")
+        self.lbl_sale_month.config(text=f"{s_month:,.2f}")
+        self.lbl_sale_all.config(text=f"{s_all:,.2f}")
 
         self._render_profit_cards()
 
