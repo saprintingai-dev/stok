@@ -12,6 +12,7 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
+from credits_tab import CreditsFrame
 from pdf_ink_tab import PdfInkFrame
 
 
@@ -33,7 +34,7 @@ def get_data_dir() -> Path:
 
 DB_NAME = get_data_dir() / "recette_stock.db"
 APP_NAME = "Smart Speed Manager (SSM)"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.2.0"
 APP_SECRET = "DzStock#2026!K9mP4xQ8@Prv"
 DEFAULT_PIN = "1234"
 DEFAULT_LANG = "fr"
@@ -95,6 +96,7 @@ class FlatButton(tk.Label):
 TRANSLATIONS = {
     "app_title": {"fr": "Smart Speed Manager (SSM) - Gestion Achats, Ventes & Recettes", "ar": "Smart Speed Manager (SSM) - إدارة المشتريات والمبيعات والروسات"},
     "tab_stock": {"fr": "Stock & Recettes", "ar": "المخزون والروسات"},
+    "tab_credits": {"fr": "Crédits Clients & Fournisseurs", "ar": "ديون الزبائن والموردين"},
     "tab_pdf": {"fr": "PDF Master CMJN (mL)", "ar": "حاسبة حبر PDF"},
     "sb_sub": {"fr": "Suivi achats & ventes", "ar": "متابعة المشتريات والمبيعات"},
     "new_op_btn": {"fr": "+ Nouvelle opération", "ar": "+ عملية جديدة"},
@@ -389,6 +391,7 @@ class App(tk.Tk):
         self.shell = None
         self.nav_bar = None
         self.tab_container = None
+        self.credits_tab = None
         self.pdf_tab = None
         self.active_tab = "stock"
         self.period_cards = {}
@@ -416,6 +419,8 @@ class App(tk.Tk):
         self._update_nav_bar()
         self._build_ui()
         self.refresh_data()
+        if self.credits_tab is not None:
+            self.credits_tab.set_language(self.lang)
         if self.pdf_tab is not None:
             self.pdf_tab.set_language(self.lang)
         self._switch_tab(self.active_tab)
@@ -511,6 +516,16 @@ class App(tk.Tk):
         )
         self.btn_tab_stock.pack(side="left", padx=(0, 8))
 
+        self.btn_tab_credits = FlatButton(
+            self.nav_bar,
+            text=self.t("tab_credits"),
+            command=lambda: self._switch_tab("credits"),
+            font=(FONT_FAMILY, 10, "bold"),
+            padx=16,
+            pady=6,
+        )
+        self.btn_tab_credits.pack(side="left", padx=(0, 8))
+
         self.btn_tab_pdf = FlatButton(
             self.nav_bar,
             text=self.t("tab_pdf"),
@@ -532,27 +547,47 @@ class App(tk.Tk):
         self.tab_container = tk.Frame(self, bg=BG_APP)
         self.tab_container.pack(fill="both", expand=True)
 
+        self.credits_tab = CreditsFrame(
+            self.tab_container, db_path=DB_NAME, lang=self.lang, verify_pin_cb=self._prompt_and_verify_del_pin
+        )
         self.pdf_tab = PdfInkFrame(self.tab_container, lang=self.lang, on_send_to_stock=self._receive_from_pdf)
         self._update_nav_bar()
 
+    def _prompt_and_verify_del_pin(self) -> bool:
+        pin = simpledialog.askstring(self.t("pin_title"), self.t("pin_del_prompt"), show="*", parent=self)
+        if pin is None:
+            return False
+        if not self._verify_pin(pin):
+            messagebox.showerror(self.t("err"), self.t("pin_wrong"))
+            return False
+        return True
+
     def _update_nav_bar(self):
         self.btn_tab_stock.config(text=self.t("tab_stock"))
+        self.btn_tab_credits.config(text=self.t("tab_credits"))
         self.btn_tab_pdf.config(text=self.t("tab_pdf"))
-        if self.active_tab == "stock":
-            self.btn_tab_stock.config(bg=COLOR_PRIMARY, fg="white")
-            self.btn_tab_pdf.config(bg=NAVY_HOVER, fg="#cbd5e1")
-        else:
-            self.btn_tab_pdf.config(bg=COLOR_PRIMARY, fg="white")
-            self.btn_tab_stock.config(bg=NAVY_HOVER, fg="#cbd5e1")
+        for name, btn in [
+            ("stock", self.btn_tab_stock),
+            ("credits", self.btn_tab_credits),
+            ("pdf", self.btn_tab_pdf),
+        ]:
+            if self.active_tab == name:
+                btn.config(bg=COLOR_PRIMARY, fg="white")
+            else:
+                btn.config(bg=NAVY_HOVER, fg="#cbd5e1")
 
     def _switch_tab(self, tab_name: str):
         self.active_tab = tab_name
         if self.shell is not None:
             self.shell.pack_forget()
+        if self.credits_tab is not None:
+            self.credits_tab.pack_forget()
         if self.pdf_tab is not None:
             self.pdf_tab.pack_forget()
 
-        if tab_name == "pdf" and self.pdf_tab is not None:
+        if tab_name == "credits" and self.credits_tab is not None:
+            self.credits_tab.pack(fill="both", expand=True)
+        elif tab_name == "pdf" and self.pdf_tab is not None:
             self.pdf_tab.pack(fill="both", expand=True)
         elif self.shell is not None:
             self.shell.pack(fill="both", expand=True)

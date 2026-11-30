@@ -1,6 +1,6 @@
 [Setup]
 AppName=Smart Speed Manager (SSM)
-AppVersion=1.1.0
+AppVersion=1.2.0
 AppPublisher=ISC - Intelligent Solution Center
 DefaultDirName={autopf}\StockRecette
 DefaultGroupName=StockRecette
